@@ -2188,7 +2188,7 @@ async function claudeSpeak(text,rate){
  ttsNS.speak(text,{language:'en',rate:Math.max(.7,Math.min(1.5,rate))}).catch(()=>{})}
 function speak(text,slow){
  const rate=slow?Math.max(.5,set().rate-.3):set().rate;
- if(set().engine!=='claude'&&SS&&typeof SpeechSynthesisUtterance!=='undefined'){
+ if((set().engine!=='claude'||!window.claude)&&SS&&typeof SpeechSynthesisUtterance!=='undefined'){
   if(!voices.length)loadVoices();
   const v=pickVoice();
   if(v||!voices.length){try{SS.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=set().accent;if(v)u.voice=v;u.rate=rate;SS.speak(u);return}catch(e){}}
