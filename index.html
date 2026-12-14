@@ -2110,8 +2110,8 @@ for(const [t] of TOPICS){const src=DATA[t]||RAW[t];for(const l of src.trim().spl
 const LK='toeic-fc-v1';
 const defSet=()=>({newPerDay:10,rate:0.9,accent:'en-US',front:'en',auto:true,engine:'device',off:[]});
 const defMeta=()=>({days:[],log:{},set:defSet(),st:0});
-const S={prog:{},custom:{},meta:defMeta()};
-try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){S.prog=j.prog||{};S.custom=j.custom||{};S.meta=Object.assign(defMeta(),j.meta||{});S.meta.set=Object.assign(defSet(),S.meta.set||{})}}catch(e){}
+const S={prog:{},custom:{},meta:defMeta(),gone:{}};
+try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){S.prog=j.prog||{};S.custom=j.custom||{};S.gone=j.gone||{};S.meta=Object.assign(defMeta(),j.meta||{});S.meta.set=Object.assign(defSet(),S.meta.set||{})}}catch(e){}
 let lsT;function saveLocal(){clearTimeout(lsT);lsT=setTimeout(()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}},250)}
 const set=()=>S.meta.set;
 
@@ -2128,7 +2128,10 @@ let DB=null,metaRef=null,progCol=null,custCol=null;
 const chains={};
 function q(key,fn){chains[key]=(chains[key]||Promise.resolve()).then(fn).catch(dbErr)}
 function dbErr(e){const c=e&&e.code;if(c==='quota_exceeded')toast('Bộ nhớ đồng bộ đã đầy, dữ liệu mới chỉ lưu trên máy này.');setSync('err')}
-function putProg(id,p){p.t=Date.now();S.prog[id]=p;saveLocal();if(DB)q('p'+id,()=>progCol.doc(id).set(p))}
+function putProg(id,p){p.t=Date.now();S.prog[id]=p;delete S.gone[id];saveLocal();if(DB)q('p'+id,()=>progCol.doc(id).set(p))}
+function resetWords(ids){const t=Date.now();let n=0;
+ for(const id of ids){if(!S.prog[id])continue;delete S.prog[id];S.gone[id]=t;n++;if(DB){const v={x:1,t};q('p'+id,()=>progCol.doc(id).set(v))}}
+ saveLocal();return n}
 function putCustom(c){c.t=Date.now();S.custom[c.id]=c;saveLocal();if(DB)q('c'+c.id,()=>custCol.doc(c.id).set(c))}
 let mT;function putMeta(){saveLocal();if(!DB)return;clearTimeout(mT);mT=setTimeout(()=>q('m',()=>metaRef.set(JSON.parse(JSON.stringify(S.meta)))),1200)}
 let syncState='local';
@@ -2142,7 +2145,7 @@ function mergeMeta(r){
  if((r.st||0)>=(S.meta.st||0)){if(r.set)S.meta.set=Object.assign(defSet(),r.set);S.meta.st=r.st||0}else up=true;
  saveLocal();return up}
 function mergeCol(snap,store,col,key){
- const remote={};for(const d of snap.docs){const r=d.data();remote[d.id]=r;const l=store[d.id];if(!l||(r.t||0)>=(l.t||0))store[d.id]={...r}}
+ const remote={};for(const d of snap.docs){const r=d.data();remote[d.id]=r;const l=store[d.id];if(r.x){if(l&&(r.t||0)>=(l.t||0))delete store[d.id];if(store===S.prog&&(r.t||0)>(S.gone[d.id]||0))S.gone[d.id]=r.t;continue}if(!l||(r.t||0)>=(l.t||0))store[d.id]={...r}}
  return remote}
 (async()=>{
  if(!window.claude||!claude.use){setSync('local');return}
@@ -2242,7 +2245,7 @@ const I={
  flame:'<svg viewBox="0 0 24 24"><path fill="#ff7a45" d="M12 22c4.4 0 7.5-3 7.5-7.2 0-3.6-2.3-6-4.2-8.2-.4 2-1.6 3.4-3.1 4.1.3-3.4-1.1-6.7-4.2-9.2 0 4.2-5.5 6.8-5.5 13.3C2.5 19.1 6.3 22 12 22z"/><path fill="#ffc53d" d="M12 22c2.2 0 3.8-1.5 3.8-3.6 0-1.8-1.2-3-2.1-4.1-.3 1-.9 1.6-1.7 2 .1-1.7-.6-3.3-2.1-4.6 0 2.1-2.7 3.4-2.7 6.6 0 2.1 1.9 3.7 4.8 3.7z"/></svg>',
  plus:sv('<path d="M12 5v14M5 12h14"/>',2),
  search:sv('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
- back:sv('<path d="M19 12H5M11 6l-6 6 6 6"/>'),arrow:sv('<path d="M5 12h14M13 6l6 6-6 6"/>',2),
+ reset:sv('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),back:sv('<path d="M19 12H5M11 6l-6 6 6 6"/>'),arrow:sv('<path d="M5 12h14M13 6l6 6-6 6"/>',2),
  ear:sv('<path d="M7 9a5 5 0 0 1 10 0c0 3-2.5 4-3.5 6S12 20 9.5 20"/><path d="M10 9.5a2 2 0 0 1 4 0"/>'),
  book:sv('<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>'),
  cards:sv('<rect x="3.5" y="6" width="13" height="15" rx="2.5"/><path d="M7.5 3h10a3 3 0 0 1 3 3v11"/>'),
@@ -2332,6 +2335,7 @@ function renderTopic(id){
  <div class="row" style="margin-top:18px"><button class="btn pri big" data-act="tstudy" ${due||nw?'':'disabled'}>${due||nw?'Học chủ đề này':'Đã học hết chủ đề'} ${I.arrow}</button><button class="btn" data-act="tquiz">Kiểm tra chủ đề</button></div>
  <p class="small mut">Mỗi lượt gồm các từ cần ôn của chủ đề và tối đa ${set().newPerDay} từ mới.</p>
  <div class="grp"><label class="it"><div class="h"><div><b>Có trong "Học hôm nay"</b><p>Tắt nếu bạn chưa muốn chủ đề này xuất hiện ở lượt học hằng ngày.</p></div><span class="sw"><input type="checkbox" data-topic="${id}" ${on?'checked':''}><span></span></span></div></label></div>
+ ${k?`<div class="row" style="margin-top:14px"><button class="btn sm" data-act="treset">${I.reset||'↺'} Học lại chủ đề từ đầu</button></div>`:''}
  <h2>Danh sách từ (${ws.length})</h2>
  <div class="list" id="tl">${ws.map(rowHtml).join('')}</div>`}
 function topicSession(id){
@@ -2558,7 +2562,7 @@ function changeSet(k,v){S.meta.set={...set(),[k]:v};S.meta.st=Date.now();putMeta
 
 /* ---------- backup ---------- */
 function doExport(){
- const code=JSON.stringify({app:'toeic-fc',v:1,prog:S.prog,custom:S.custom,meta:S.meta});
+ const code=JSON.stringify({app:'toeic-fc',v:1,prog:S.prog,custom:S.custom,meta:S.meta,gone:S.gone});
  openSheet('Mã sao lưu',`<p class="small mut">Sao chép toàn bộ mã này, lưu vào Ghi chú hoặc gửi cho chính bạn.</p><textarea id="bk" readonly>${esc(code)}</textarea><div class="row"><button class="btn pri big" data-act="copy">Sao chép</button></div>`)}
 function doImport(){
  openSheet('Nhập mã sao lưu',`<p class="small mut">Dán mã vào ô dưới, hoặc chọn tệp chứa mã. Tiến độ mới hơn sẽ được giữ lại.</p>
@@ -2569,7 +2573,8 @@ function applyImport(txt){
  let j;try{j=JSON.parse(txt)}catch(e){return toast('Mã không hợp lệ.')}
  if(!j||j.app!=='toeic-fc')return toast('Đây không phải mã sao lưu của app này.');
  let n=0;
- for(const[id,p]of Object.entries(j.prog||{})){if(!p||typeof p!=='object'||typeof p.due!=='string'||!/^[a-z0-9-]+$/.test(id))continue;const l=S.prog[id];if(!l||(p.t||0)>(l.t||0)){const v={r:+p.r||0,ef:+p.ef||2.5,iv:+p.iv||0,lp:+p.lp||0,seen:String(p.seen||''),due:String(p.due),last:String(p.last||''),t:+p.t||Date.now()};S.prog[id]=v;n++;if(DB)q('bulk',()=>progCol.doc(id).set(v))}}
+ for(const[id,g]of Object.entries(j.gone||{})){if(!/^[a-z0-9-]+$/.test(id)||!(+g>0))continue;const l=S.prog[id];if((+g)>(S.gone[id]||0)&&(!l||(l.t||0)<=+g)){if(l){resetWords([id]);n++}S.gone[id]=+g}}
+ for(const[id,p]of Object.entries(j.prog||{})){if(!p||typeof p!=='object'||typeof p.due!=='string'||!/^[a-z0-9-]+$/.test(id))continue;if((S.gone[id]||0)>=(+p.t||0))continue;const l=S.prog[id];if(!l||(p.t||0)>(l.t||0)){const v={r:+p.r||0,ef:+p.ef||2.5,iv:+p.iv||0,lp:+p.lp||0,seen:String(p.seen||''),due:String(p.due),last:String(p.last||''),t:+p.t||Date.now()};S.prog[id]=v;n++;if(DB)q('bulk',()=>progCol.doc(id).set(v))}}
  for(const[id,c]of Object.entries(j.custom||{})){if(!c||!/^c-[a-z0-9]+$/.test(id))continue;const l=S.custom[id];if(!l||(c.t||0)>(l.t||0)){const v={id,w:String(c.w||''),vi:String(c.vi||''),pos:String(c.pos||''),ipa:String(c.ipa||''),ex:String(c.ex||''),exv:String(c.exv||''),c:+c.c||0,t:+c.t||Date.now(),del:!!c.del};S.custom[id]=v;n++;if(DB)q('bulk',()=>custCol.doc(id).set(v))}}
  if(j.meta){mergeMeta({...j.meta,st:0});putMeta()}
  saveLocal();closeSheet();toast('Đã nhập '+n+' mục.');render()}
@@ -2601,6 +2606,9 @@ const ACT={
  del:b=>{const c=S.custom[b.dataset.id];if(!c)return;openSheet('Xóa “'+c.w+'”?',`<p class="mut">Thẻ và tiến độ ôn của từ này sẽ bị xóa.</p><div class="row"><button class="btn pri" data-act="delok" data-id="${esc(c.id)}">Xóa từ</button><button class="btn" data-act="close">Giữ lại</button></div>`)},
  delok:b=>{const c=S.custom[b.dataset.id];if(c)putCustom({...c,del:true});closeSheet();render()},
  close:()=>closeSheet(),
+ treset:()=>{const id=view.sub;const n=allWords().filter(w=>w.t===id&&S.prog[w.id]).length;if(!n)return;
+  openSheet('Học lại “'+TNAME[id]+'”?',`<p class="mut">Tiến độ của ${n} từ đã học trong chủ đề này sẽ bị xóa. Các từ sẽ thành từ mới và xuất hiện lại trong lượt học. Không thể hoàn tác.</p><div class="row"><button class="btn pri" data-act="tresetok">Xóa tiến độ, học lại</button><button class="btn" data-act="close">Hủy</button></div>`)},
+ tresetok:()=>{const id=view.sub;const n=resetWords(allWords().filter(w=>w.t===id).map(w=>w.id));closeSheet();toast('Đã đặt lại '+n+' từ. Học lại từ đầu nhé!');render()},
  set:b=>{const k=b.dataset.k;let v=b.dataset.v;if(k==='newPerDay')v=Number(v);changeSet(k,v);renderSettings()},
  testvoice:()=>speak('Welcome to your TOEIC vocabulary practice.'),
  export:()=>doExport(),import:()=>doImport(),doimport:()=>applyImport($('#imp').value),
